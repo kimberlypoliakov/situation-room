@@ -181,3 +181,25 @@ button.chip:hover{color:var(--fg);border-color:var(--dim)}
   details.more[open]>*+*{margin-top:10px}
   #view-region .ticker{margin-top:0}
 }
+
+/* indicators board, source strip, round log */
+.iw{margin:12px 0 4px;display:grid;gap:5px}
+.iwh{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);padding-bottom:4px;border-bottom:1px solid var(--line)}
+.iwr{display:grid;grid-template-columns:78px auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px}
+.iwr .n{color:var(--fg);font-weight:500}
+.iwr.z .n,.iwr.z .w{color:var(--faint,var(--dim))}
+.iwr .sq{display:flex;gap:3px;direction:ltr}
+.iwr .sq i{width:9px;height:12px;border-radius:2px;background:color-mix(in srgb,var(--line-2) 70%,transparent)}
+.iwr .w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iwr .p{font-family:var(--mono);font-size:12px;color:var(--warn);direction:ltr;min-width:26px;text-align:end}
+.srcrow{display:flex;gap:14px;padding:7px 14px;border-bottom:1px solid var(--line);font-size:11px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.srcrow::-webkit-scrollbar{display:none}
+.srcrow>span{display:inline-flex;gap:5px;align-items:center}
+.srcrow b{font-weight:600}
+.srcrow .mono{color:var(--dim)}
+.syslog{position:absolute;right:10px;bottom:10px;background:color-mix(in srgb,var(--bg) 86%,transparent);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:11px;display:grid;gap:2px;max-width:290px;pointer-events:none}
+.syslog .h{display:flex;justify-content:space-between;gap:12px;color:var(--dim);font-size:10.5px;margin-bottom:2px}
+.syslog div:not(.h){display:flex;gap:6px}
+.syslog b{color:var(--accent);font-weight:600;white-space:nowrap}
+.syslog span{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:900px){.syslog{position:static;max-width:none;border-radius:0;border-inline:0;pointer-events:auto}}

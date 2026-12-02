@@ -342,6 +342,7 @@ details.more[open]>*+*{margin-top:12px}
         <div class="pb">
           <div class="tix"><span class="big" id="ix-n">—</span><span class="of mono" style="color:var(--dim)">/100</span></div>
           <div class="tbar" id="ix-bar" aria-hidden="true"></div>
+          <div class="iw" id="ix-iw"></div>
           <p class="summary" id="ix-sum">המדד יחושב אחרי סבב האיסוף הראשון.</p>
           <div class="trend" id="ix-trend"></div>
           <div class="stack" id="ix-stack" role="img" aria-label="חלקו של כל גורם במדד"></div>
@@ -387,11 +388,13 @@ details.more[open]>*+*{margin-top:12px}
     <div class="col mapcol">
       <section class="panel" aria-labelledby="h-map">
         <div class="ph"><h2 id="h-map">מפת האזור · שכבות</h2><span class="meta" id="map-meta"></span></div>
+        <div class="srcrow" id="map-src" aria-label="מצב המקורות בסבב האחרון"></div>
         <div class="maptools" id="maptools" role="group" aria-label="שכבות המפה"></div>
         <div class="mapbox" id="mapbox">
           <canvas id="map" aria-label="מפת האזור עם מטוסים באוויר"></canvas>
           <div class="tip" id="tip" hidden></div>
           <div class="airbox" id="airbox"></div>
+          <div class="syslog" id="syslog" aria-label="יומן הסבב האחרון"></div>
           <div class="zoom"><button type="button" id="z-in" aria-label="הגדלת המפה">+</button><button type="button" id="z-out" aria-label="הקטנת המפה">−</button><button type="button" id="z-rs" aria-label="איפוס המפה">⟲</button></div>
         </div>
         <div class="cards" id="fl-cards"></div>
@@ -697,6 +700,29 @@ function factors(){
   add("שוק תחזית · הסלמה קדימה", fm ? (fm.yes > .4 ? 6 : fm.yes >= .15 ? 3 : 0) : 0, 6, fm ? `${Math.round(fm.yes*100)}% · ${fm.q}` : "אין שוק פעיל");
   return out;
 }
+/* indicators board, source strip and round log: three compact readouts of the same snapshot */
+const IWG = [["התרעה", /אירוע שיגור פעיל|התרעה מקדימה|התרעות בישראל/], ["OSINT", /דיווחי שיגור|תקיפות באיראן|מתקפה צפויה/], ["אוויר", /נתב״ג|תנועה האווירית|GPS/], ["ים", /הורמוז/], ["תקשורת", /אינטרנט/], ["קרקע", /מוקדי חום/], ["מדיני וכלכלי", /שוק תחזית|נפט/]];
+function renderIW(fs){
+  let lit = 0, all = 0;
+  const rows = IWG.map(([name, re]) => { const g = fs.filter(f => re.test(f.name)); if (!g.length) return "";
+    const max = g.reduce((x, f) => x + f.max, 0), pts = g.reduce((x, f) => x + f.pts, 0), n = Math.max(2, Math.min(12, Math.round(max / 5))), on = pts ? Math.max(1, Math.round(pts / max * n)) : 0;
+    lit += on; all += n; const top = g.filter(f => f.pts).sort((a, b) => b.pts - a.pts)[0], c = pts / max >= .6 ? "var(--crit)" : pts / max >= .3 ? "var(--fire)" : "var(--warn)";
+    return `<div class="iwr${pts ? "" : " z"}"><span class="n">${name}</span><span class="sq" aria-hidden="true">${Array.from({length: n}, (_, i) => `<i${i < on ? ` style="background:${c}"` : ""}></i>`).join("")}</span><span class="w">${top ? esc(top.name.replace(/ · .*/, "")) + ` <span class="lbl">${esc(String(top.v).split(" · ")[0])}</span>` : "—"}</span><span class="p">${pts ? "+" + pts : ""}</span></div>`; }).join("");
+  $("ix-iw").innerHTML = `<div class="iwh"><span>סימני אזהרה לפי תחום</span><span class="mono">${lit}/${all} דולקים</span></div>` + rows;
+  const S = SNAP.sources || {}, one = (k, l) => S[k] ? [l, S[k].ok, S[k].ok ? (S[k].ms / 1000).toFixed(1) + "s" : "לא ענה"] : null;
+  const tg = Object.keys(S).filter(k => k.startsWith("tg_")), tgok = tg.filter(k => S[k].ok).length, fd = Object.keys(S).filter(k => /^(feed_|rss_)/.test(k)), fdok = fd.filter(k => S[k].ok).length;
+  const chips = [one("al", "פיקוד העורף"), tg.length ? ["טלגרם", tgok > 0, `${tgok}/${tg.length}`] : null, one("opensky", "ADS-B"), one("mil", "צבאי"), one("sea", "ספנות"), one("firms", "FIRMS"), one("ioda", "IODA"), one("gdelt", "GDELT"), fd.length ? ["חדשות", fdok > 0, `${fdok}/${fd.length}`] : null].filter(Boolean);
+  $("map-src").innerHTML = chips.map(([l, ok, v]) => `<span><span class="dot ${ok ? "ok" : "crit"}"></span><b>${l}</b><span class="mono">${v}</span></span>`).join("");
+  const L = [], f = SNAP.flights, h = SNAP.sea?.hormuz, a = SNAP.alerts;
+  if (f) L.push(["ADS-B", `${f.total} מטוסים באזור`]);
+  L.push(["צבאי", `${(SNAP.mil || []).length} מטוסים צבאיים מזוהים`]);
+  if (h) L.push(["ספנות", `${h.total} מעברים בהורמוז · ${h.tanker} מכליות`]);
+  if (SNAP.ioda?.ping) L.push(["IODA", `אינטרנט באיראן ${SNAP.ioda.ping.pct}%`]); else if (SNAP.net) L.push(["BGP", `ניתוב באיראן ${SNAP.net.pct}%`]);
+  if (SNAP.firms) L.push(["FIRMS", `${SNAP.firms.ir24} מוקדי חום באיראן · ${SNAP.firms.near24} ליד אתרים`]);
+  if (a?.last) L.push(["פיקוד העורף", `${a.last.filter(x => x.t > SNAP.ts - 86400).length} התרעות ב־24 ש׳`]);
+  if (SNAP.osint) L.push(["OSINT", `${SNAP.osint.length} דיווחים בפיד`]);
+  $("syslog").innerHTML = `<div class="h"><span>יומן הסבב האחרון</span><span class="mono">${tIL(SNAP.ts)}</span></div>` + L.map(([k, v]) => `<div><b>${k}</b><span>← ${esc(v)}</span></div>`).join("");
+}
 function renderIndex(){
   const fs = factors(), total = Math.min(100, fs.reduce((x,f)=>x+f.pts,0));
   const lv = [...TLEV].reverse().find(l => total >= l[0]);
@@ -714,6 +740,7 @@ function renderIndex(){
     : `מאז העדכון הקודם (${tIL(SNAP.prevTs)}): ${sp} ← ${total}` + (ch.length ? ` · ${ch.map(f=>`${f.name.replace(/ · .*/,"")} ${f.d>0?"+":"−"}${Math.abs(f.d)}`).join(", ")}` : "");
   const col = f => { const i = act.indexOf(f); return i < 0 ? "" : `style="background:${FC[i%FC.length]}"`; };
   $("ix-fac").innerHTML = [...fs].sort((a,b)=>b.pts-a.pts).map(f=>`<div class="${f.pts?"":"z"}"><span class="dot ${f.pts?"":"off"}" ${col(f)}></span><span><b style="font-weight:500">${esc(f.name)}</b> <span class="lbl">· ${esc(f.v)}</span></span><span class="p">${f.pts?"+"+f.pts:"—"}<span class="lbl mono"> /${f.max}</span>${f.d?`<span class="delta ${f.d>0?"up":"dn"}">${f.d>0?"▲":"▼"}${Math.abs(f.d)}</span>`:""}</span></div>`).join("");
+  renderIW(fs);
 }
 /* ---------- index trend (one point per hourly run) ---------- */
 function scoreSeries(){
