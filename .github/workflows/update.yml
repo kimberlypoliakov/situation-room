@@ -42,7 +42,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 540
-          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow update.yml --limit 20 --json status,databaseId -q "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length")
+          # count only runs started in the last 30 minutes: GitHub sometimes leaves a ghost run "queued" forever, which must not stop the chain
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow update.yml --limit 20 --json status,databaseId,createdAt -q "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID and ((.createdAt | fromdateiso8601) > (now - 1800)))] | length")
           if [ "$n" = "0" ]; then gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
       - name: Keep the schedule alive
         # GitHub turns off scheduled workflows after 60 days without a commit; an empty commit every ~45 days prevents that
