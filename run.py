@@ -69,7 +69,7 @@ def run(cmd):
 def main():
     for d in (PREV, OUT, DATA): os.makedirs(d, exist_ok=True)
     with ThreadPoolExecutor(4) as ex:
-        prev_snap, prev_world, prev_hist, prev_tr = ex.map(fetch_prev, ["snapshot.json", "world.json", "history.json", "tr.json"])
+        prev_snap, prev_world, prev_hist, prev_tr, prev_cmp = ex.map(fetch_prev, ["snapshot.json", "world.json", "history.json", "tr.json", "compare.json"])
     cache = load(prev_tr, {}) if prev_tr else {}
 
     # ---- region: the original collector, then its translation hand-off
@@ -102,6 +102,10 @@ def main():
         for e in w.get("eonet", []): e["he"] = cache.get(e["title"])
         dump(w, os.path.join(DATA, "world.json"))
         print("world translated", n)
+
+    # ---- comparison with the eve of past rounds (past values are reused, "now" is re-measured every 3 hours)
+    if run(["compare.py", OUT] + ([prev_cmp] if prev_cmp else [])): shutil.copy(os.path.join(OUT, "compare.json"), os.path.join(DATA, "compare.json"))
+    elif prev_cmp: shutil.copy(prev_cmp, os.path.join(DATA, "compare.json"))
 
     # ---- history: one point per round, last 10 days
     hist = load(prev_hist, []) if prev_hist else []

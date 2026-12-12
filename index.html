@@ -150,6 +150,10 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 .tbl th{font-weight:500;color:var(--dim);font-size:11.5px;border-top:0}
 .tbl td.num,.tbl th.num{text-align:left}
 .tbl svg{width:80px;height:20px;display:block}
+.cmp td.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.cmp td.hit{color:var(--crit);font-weight:600}
+.cmp tr.ctx td{color:var(--dim)}
+.cmp tfoot td{border-top:1px solid var(--line);font-weight:600}
 .scroll{overflow-x:auto}
 
 /* sources */
@@ -419,6 +423,15 @@ details.more[open]>*+*{margin-top:12px}
       </section>
     </div>
   </div>
+
+  <section class="panel cmp-p" aria-labelledby="h-cmp">
+    <div class="ph"><h2 id="h-cmp">השוואה לערב הסבבים הקודמים</h2><span class="meta" id="cmp-meta"></span></div>
+    <div class="pb scroll">
+      <p class="lbl" style="margin:0 0 8px">אותם מדדים, נמדדים באותה דרך: עכשיו, וביום שלפני כל סבב. משבצת מסומנת = עכשיו ברמה של ערב אותו סבב או מעבר לה.</p>
+      <table class="tbl cmp" id="cmp"><tbody><tr><td class="empty">ממתין לסבב האיסוף הבא.</td></tr></tbody></table>
+      <p class="lbl" id="cmp-note" style="margin:8px 0 0"></p>
+    </div>
+  </section>
 
   <section class="panel" aria-labelledby="h-tl">
     <div class="ph"><h2 id="h-tl">ציר זמן · 48 השעות האחרונות</h2>
@@ -1197,9 +1210,25 @@ function renderAll(){
 
 /* ---------- data: static JSON files the scheduled GitHub run writes every 15 minutes ---------- */
 async function getJSON(name){ const r = await fetch("data/"+name+"?t="+Math.floor(Date.now()/60000), {cache:"no-store"}); if (!r.ok) throw new Error(name+" "+r.status); return r.json(); }
-let WORLD = null, loadFails = 0;
+let WORLD = null, loadFails = 0, CMP = null;
+function renderCompare(){
+  const C = CMP; if (!C || !C.rounds) return;
+  const f = (k,v)=>{ if (v==null) return "—"; const u = C.ind.find(i=>i.k===k).unit; return (u==="%" && k!=="net" && v>0 ? "+" : "") + v + (u==="%" ? "%" : ""); };
+  const al = (k,v)=> (v - C.normal[k]) * C.ind.find(i=>i.k===k).dir;
+  const head = `<thead><tr><th>מדד</th><th class="num">עכשיו</th>${C.rounds.map(r=>`<th class="num">ערב ${esc(r.name)}<br><span class="lbl">${r.date.split("-").reverse().slice(0,2).join(".")}.${r.date.slice(2,4)}</span></th>`).join("")}<th class="num">רגיל</th></tr></thead>`;
+  const rows = C.ind.map(i=>{ const a = C.now.vals[i.k];
+    return `<tr class="${i.ctx?"ctx":""}"><td>${esc(i.name)}${i.ctx?" · רקע":""}</td><td class="num"><b>${f(i.k,a)}</b></td>${C.rounds.map(r=>{ const b = r.vals[i.k];
+      const hit = !i.ctx && a!=null && b!=null && al(i.k,b) > 0 && al(i.k,a) >= al(i.k,b);
+      return `<td class="num ${hit?"hit":""}">${f(i.k,b)}</td>`; }).join("")}<td class="num">${f(i.k,C.normal[i.k])}</td></tr>`; }).join("");
+  const foot = `<tfoot><tr><td colspan="2">סימנים ברמת ערב הסבב</td>${C.rounds.map(r=>`<td class="num">${r.match.hit} מתוך ${r.match.of}</td>`).join("")}<td></td></tr></tfoot>`;
+  $("cmp").innerHTML = head + "<tbody>" + rows + "</tbody>" + foot;
+  const best = Math.max(...C.rounds.map(r=> r.match.of ? r.match.hit / r.match.of : 0));
+  $("cmp-meta").innerHTML = best >= .8 ? `<span class="chip crit">דומה לערב סבב</span>` : best >= .6 ? `<span class="chip warn">דמיון חלקי</span>` : `<span class="chip ok">לא דומה לערב סבב</span>`;
+  $("cmp-note").textContent = `נמדד ${tIL(C.now.t)}. מקורות: Yahoo Finance (מחירי סגירה יומיים), IODA (חיבוריות אינטרנט), IMF PortWatch (ספינות). נספרים רק מדדים שזזו לפני אותו סבב; הורמוז מוצג כרקע, כי המצר כמעט סגור כבר חודשים.`;
+}
 async function loadAll(){
-  const [s, h, w] = await Promise.allSettled([getJSON("snapshot.json"), getJSON("history.json"), getJSON("world.json")]);
+  const [s, h, w, c] = await Promise.allSettled([getJSON("snapshot.json"), getJSON("history.json"), getJSON("world.json"), getJSON("compare.json")]);
+  if (c.status === "fulfilled") { CMP = c.value; try { renderCompare(); } catch(e){ console.error(e); } }
   if (h.status === "fulfilled" && Array.isArray(h.value)) HIST = h.value.slice(-240);
   if (s.status === "fulfilled") { SNAP = s.value; loadFails = 0; renderAll(); }
   else if (!SNAP) { loadFails++; $("st-dot").className = "dot warn"; $("st-txt").textContent = loadFails > 1 ? "הנתונים עוד לא זמינים. העדכון הראשון רץ עכשיו." : "טוען נתונים…"; }
