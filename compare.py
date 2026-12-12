@@ -8,7 +8,7 @@ Past rounds never change, so they are taken from the previous file when present;
 import json, sys, time, calendar, datetime as dt, urllib.request, urllib.parse
 
 UA = {"User-Agent": "Mozilla/5.0 (situation-room compare)"}
-VER = 1
+VER = 2
 DAY = 86400
 # the day before each round (UTC); the round itself starts the next morning
 ROUNDS = [
@@ -26,6 +26,8 @@ IND = [
     ("net", "אינטרנט באיראן · מול שבוע קודם", "%", -1),
     ("hormuz", "ספינות ביום במצר הורמוז (ממוצע שבועי)", "", -1),
 ]
+# a move smaller than this is ordinary noise and does not count as a sign
+FLOOR = {"brent7": 2, "gold7": 1.5, "vix": 3, "ils7": 0.7, "ta7": 1.5, "net": 2, "hormuz": 0}
 CONTEXT = {"hormuz"}  # a standing condition (the strait has been nearly shut for months), shown but not counted as a sign
 NORMAL = {"brent7": 0, "gold7": 0, "vix": 16, "ils7": 0, "ta7": 0, "hormuz": 90, "net": 100}
 
@@ -111,10 +113,10 @@ def main():
         for k, *_ in IND:
             if k in CONTEXT: continue
             a, b = now["vals"].get(k), r["vals"].get(k)
-            if a is None or b is None or alarm(k, b) <= 0: continue  # that indicator was calm before the round: says nothing
+            if a is None or b is None or alarm(k, b) <= FLOOR[k]: continue  # that indicator was calm before the round: says nothing
             tot += 1; hit += alarm(k, a) >= alarm(k, b)
         r["match"] = {"hit": hit, "of": tot}
-    res = {"v": VER, "ts": now_t, "ind": [{"k": k, "name": n, "unit": u, "dir": d, "ctx": k in CONTEXT} for k, n, u, d in IND], "normal": NORMAL, "now": now, "rounds": rounds}
+    res = {"v": VER, "ts": now_t, "ind": [{"k": k, "name": n, "unit": u, "dir": d, "ctx": k in CONTEXT} for k, n, u, d in IND], "normal": NORMAL, "floor": FLOOR, "now": now, "rounds": rounds}
     with open(f"{out_dir}/compare.json", "w", encoding="utf8") as fh: json.dump(res, fh, ensure_ascii=False, separators=(",", ":"))
     print(json.dumps({"now": now["vals"], "rounds": {r["id"]: [r["vals"], r["match"]] for r in rounds}}, ensure_ascii=False))
 

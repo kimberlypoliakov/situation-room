@@ -1218,13 +1218,13 @@ function renderCompare(){
   const head = `<thead><tr><th>מדד</th><th class="num">עכשיו</th>${C.rounds.map(r=>`<th class="num">ערב ${esc(r.name)}<br><span class="lbl">${r.date.split("-").reverse().slice(0,2).join(".")}.${r.date.slice(2,4)}</span></th>`).join("")}<th class="num">רגיל</th></tr></thead>`;
   const rows = C.ind.map(i=>{ const a = C.now.vals[i.k];
     return `<tr class="${i.ctx?"ctx":""}"><td>${esc(i.name)}${i.ctx?" · רקע":""}</td><td class="num"><b>${f(i.k,a)}</b></td>${C.rounds.map(r=>{ const b = r.vals[i.k];
-      const hit = !i.ctx && a!=null && b!=null && al(i.k,b) > 0 && al(i.k,a) >= al(i.k,b);
+      const hit = !i.ctx && a!=null && b!=null && al(i.k,b) > ((C.floor||{})[i.k]||0) && al(i.k,a) >= al(i.k,b);
       return `<td class="num ${hit?"hit":""}">${f(i.k,b)}</td>`; }).join("")}<td class="num">${f(i.k,C.normal[i.k])}</td></tr>`; }).join("");
   const foot = `<tfoot><tr><td colspan="2">סימנים ברמת ערב הסבב</td>${C.rounds.map(r=>`<td class="num">${r.match.hit} מתוך ${r.match.of}</td>`).join("")}<td></td></tr></tfoot>`;
   $("cmp").innerHTML = head + "<tbody>" + rows + "</tbody>" + foot;
   const best = Math.max(...C.rounds.map(r=> r.match.of ? r.match.hit / r.match.of : 0));
   $("cmp-meta").innerHTML = best >= .8 ? `<span class="chip crit">דומה לערב סבב</span>` : best >= .6 ? `<span class="chip warn">דמיון חלקי</span>` : `<span class="chip ok">לא דומה לערב סבב</span>`;
-  $("cmp-note").textContent = `נמדד ${tIL(C.now.t)}. מקורות: Yahoo Finance (מחירי סגירה יומיים), IODA (חיבוריות אינטרנט), IMF PortWatch (ספינות). נספרים רק מדדים שזזו לפני אותו סבב; הורמוז מוצג כרקע, כי המצר כמעט סגור כבר חודשים.`;
+  $("cmp-note").textContent = `נמדד ${tIL(C.now.t)}. מקורות: Yahoo Finance (מחירי סגירה יומיים), IODA (חיבוריות אינטרנט), IMF PortWatch (ספינות). נספרים רק מדדים שזזו באמת לפני אותו סבב (תזוזה קטנה נחשבת רעש); הורמוז מוצג כרקע, כי המצר כמעט סגור כבר חודשים.`;
 }
 async function loadAll(){
   const [s, h, w, c] = await Promise.allSettled([getJSON("snapshot.json"), getJSON("history.json"), getJSON("world.json"), getJSON("compare.json")]);
