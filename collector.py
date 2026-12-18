@@ -93,7 +93,37 @@ def adsblol_check():
     ir = adsblol_points([(35.7, 51.4), (32.6, 51.7), (29.6, 52.5), (27.2, 56.3), (36.3, 59.6), (34.3, 47.1)], gr)
     def cnt(lst, code): return sum(1 for a in lst if country(a["lon"], a["lat"]) == code)
     def gp(g): n = len(g); b = sum(1 for v in g.values() if v); return {"n": n, "bad": b, "pct": round(100 * b / n) if n >= 5 else None}
-    return {"IL": cnt(il, "IL"), "IR": cnt(ir, "IR"), "gps": {"IL": gp(gi), "IR": gp(gr)}}
+    return {"IL": cnt(il, "IL"), "IR": cnt(ir, "IR"), "gps": {"IL": gp(gi), "IR": gp(gr)}, "sky": il_sky(il)}
+
+# what a transponder shows over and around Israel: military flag, role by type, helicopters, emergency codes
+ROLE = [(("GLF5", "GLF6", "G550", "GLEX"), "מודיעין או התרעה מוקדמת"), (("B703", "B707", "K35R", "KC46", "K46", "A332", "MRTT", "K35E", "KC10", "DC10"), "מתדלק"),
+        (("R135", "RC35", "E3TF", "E3CF", "E7WW", "E737", "EP3", "U2"), "מודיעין או מכ״ם מוטס"), (("P8", "P8A", "P3"), "סיור ימי"),
+        (("Q4", "RQ4", "MQ9", "MQ4C", "HRON", "H450"), "כטב״ם"), (("C130", "C30J", "C17", "A400", "C5M", "C2", "B762"), "תובלה"),
+        (("F16", "F15", "F35", "F18", "EUFI", "RFAL"), "מטוס קרב")]
+def role(t, cat):
+    t = (t or "").upper()
+    for ts, r in ROLE:
+        if t in ts: return r
+    return "מסוק" if cat == "A7" else "צבאי, סוג לא ידוע"
+
+def il_sky(lst):
+    over = [a for a in lst if country(a["lon"], a["lat"]) == "IL"]
+    def isr(a): return 0x738000 <= int(a.get("hex", "0").lstrip("~") or "0", 16) <= 0x73FFFF
+    mil, emer = [], []
+    for a in lst:
+        alt = a.get("alt_baro") if isinstance(a.get("alt_baro"), int) else 0
+        sq = str(a.get("squawk") or "")
+        cs = (a.get("flight") or "").strip().strip("@")
+        m = bool((a.get("dbFlags") or 0) & 1) or (isr(a) and not cs and a.get("t") not in (None, ""))
+        rec = {"cs": cs, "t": a.get("t"), "r": a.get("r"), "alt": alt, "lat": round(a["lat"], 3), "lon": round(a["lon"], 3),
+               "il": country(a["lon"], a["lat"]) == "IL", "isr": isr(a), "sq": sq}
+        if m: mil.append(dict(rec, role=role(a.get("t"), a.get("category"))))
+        if sq in ("7500", "7600", "7700"): emer.append(rec)
+    return {"n": len(over), "around": len(lst),
+            "heli": sum(1 for a in over if a.get("category") == "A7"),
+            "low": sum(1 for a in over if isinstance(a.get("alt_baro"), int) and a["alt_baro"] < 8000),
+            "nocs": sum(1 for a in over if not (a.get("flight") or "").strip().strip("@")),
+            "mil": mil[:20], "emer": emer[:10]}
 
 def military():
     d = get("https://api.adsb.lol/v2/mil", 25)
@@ -936,7 +966,8 @@ def main():
             "quakes": keep("quakes", "quakes") or [], "sea": keep("sea", "sea"), "fleet": keep("fleet", "fleet"),
             "airspace": keep("air", "airspace") or [], "iaea": keep("iaea", "iaea"),
             "ioda": keep("ioda", "ioda"), "manifold": keep("manifold", "manifold") or [],
-            "gps": (R["adsblol"]["data"] or {}).get("gps") if R["adsblol"]["ok"] else None}
+            "gps": (R["adsblol"]["data"] or {}).get("gps") if R["adsblol"]["ok"] else None,
+            "ilsky": (R["adsblol"]["data"] or {}).get("sky") if R["adsblol"]["ok"] else None}
     snap["v"] = 4
     # tension index, computed here so the page and the history agree on one number
     fresh_fl = fl if R["opensky"]["ok"] else None

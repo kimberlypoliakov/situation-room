@@ -76,6 +76,25 @@ function compute(now){
     ved: {sun: Math.floor(sSun / 30), moon: Math.floor(sMoon / 30), nak: NAK[Math.floor(sMoon / (360 / 27))], pada: Math.floor((sMoon % (360 / 27)) / (360 / 108)) + 1, tithi: tithi > 15 ? tithi - 15 : tithi, paksha: tithi > 15 ? "קרישנה (חצי מתמעט)" : "שוקלה (חצי מתמלא)", ayan}};
 }
 
+
+// ---- GG33 (Gary the Numbers Guy): Chaldean planet rulers, master and karmic numbers, the Chinese day animal ----
+const GG = {1: ["שמש", "מנהיגות, עצמאות ויוזמה. יום של מי שמתחיל ראשון"], 2: ["ירח", "רגש, תלות ותגובה. GG33 רואה בו מספר רגיש וחלש לפעולה"], 3: ["צדק", "ביטוי, הצלחה ותקשורת. אחד המספרים האהובים בשיטה"], 4: ["אורנוס / ראהו", "עבודה קשה, מכשולים וזעזוע פתאומי. מספר של מבחן"],
+  5: ["מרקורי", "שינוי, תנועה וכאוס. דברים זזים מהר"], 6: ["ונוס", "בית, משפחה ואחריות. אנרגיה של הגנה"], 7: ["נפטון / קטו", "רוחניות, בדידות וערפל. לא טוב לכסף ולהסכמים"], 8: ["שבתאי", "כוח, כסף וקארמה. מה שנזרע נקצר"],
+  9: ["מאדים", "סיום, מלחמה ושחרור. מספר הלוחם בשיטה הכלדית"], 11: ["מספר מאסטר", "שער, אינטואיציה והתעוררות. אנרגיה חזקה ולא יציבה"], 22: ["מספר מאסטר", "הבונה הגדול: מהלכים בקנה מידה של מדינות"], 33: ["מספר מאסטר", "המורה: השיא בשיטה של GG33"]};
+const KARMIC = {13: "13/4 · חוב קארמי של עבודה: מה שנדחה חוזר כמכשול", 14: "14/5 · חוב קארמי של חופש: עודף ואובדן שליטה", 16: "16/7 · המגדל: קריסה פתאומית של אגו ומבנים", 19: "19/1 · חוב קארמי של כוח: שימוש לרעה בשליטה"};
+const CHALD = {A: 1, B: 2, C: 3, D: 4, E: 5, F: 8, G: 3, H: 5, I: 1, J: 1, K: 2, L: 3, M: 4, N: 5, O: 7, P: 8, Q: 1, R: 2, S: 3, T: 4, U: 6, V: 6, W: 6, X: 5, Y: 1, Z: 7};
+const ALLY = [[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];   // the four trines: Rat-Dragon-Monkey, Ox-Snake-Rooster, Tiger-Horse-Dog, Rabbit-Goat-Pig
+// Israel / US / Iran rounds since October 2023, by the date in Israel
+const EVENTS = [[2023, 10, 7, "7 באוקטובר"], [2024, 4, 13, "מתקפת הטילים הראשונה של איראן"], [2024, 4, 19, "תקיפה ישראלית באספהאן"], [2024, 10, 1, "מתקפת הטילים השנייה של איראן"], [2024, 10, 26, "ישראל תוקפת באיראן"],
+  [2025, 6, 13, "פתיחת מלחמת 12 הימים"], [2025, 6, 22, "ארה״ב תוקפת בפורדו"], [2026, 2, 28, "פתיחת מלחמת 2026"], [2026, 7, 8, "קריסת הפסקת האש"]];
+const jdnOf = (y, m, d) => { const a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3; return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045; };
+function ggDay(y, m, d){
+  const c = digits(y) + digits(m) + digits(d), p = digits(y + m + d), i = (jdnOf(y, m, d) + 49) % 60;
+  return {y, m, d, c, r: reduce(c), p, pr: reduce(p), dn: reduce(d), an: i % 12, st: i % 10, kar: [...new Set([c, p])].filter(x => KARMIC[x])};
+}
+const ggSig = g => [`c${g.c}`, `p${g.p}`, `r${g.r}`, `a${g.an}`, `s${g.st}`];
+const chaldean = w => { const v = [...w.toUpperCase()].reduce((t, ch) => t + (CHALD[ch] || 0), 0); return {v, r: reduce(v)}; };
+
 const aspText = a => `${HE[a.a]} ב${a.he} ל${HE[a.b]}`;
 const aspSay = a => a.t === "conj" ? `מיזוג של ${KW[a.a]} עם ${KW[a.b]}` : a.hard ? `מתח בין ${KW[a.a]} לבין ${KW[a.b]}` : `זרימה בין ${KW[a.a]} לבין ${KW[a.b]}`;
 const dfmt = dt => dt ? new Intl.DateTimeFormat("he-IL", {timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}).format(dt) : "";
@@ -131,6 +150,9 @@ function render(){
   const vs = blocks.filter(b => b.v), hit = vs.filter(b => b.v[0].startsWith("התאמה")).length;
   $("sk-link-meta").innerHTML = vs.length ? `<span class="chip">${hit} מתוך ${vs.length} תחומים תואמים</span>` : `<span class="chip">ממתין לנתוני השטח</span>`;
 
+
+  // ---- GG33 ----
+  renderGG(S);
   // ---- planets ----
   $("sk-pl").innerHTML = S.pl.map(p => row(`${HE[p.k]}${p.retro ? ` <span class="chip warn">נסיגה</span>` : ""}`, `<span class="num">${Math.floor(p.lon % 30)}°</span> ${SIGNS[p.sign]}`)).join("")
     + `<div class="lbl" style="margin:10px 0 4px">היבטים פעילים, מהחזק לחלש</div>` + (asp.length ? asp.slice(0, 9).map(a => `<div class="skr"><b>${aspText(a)}</b> <span class="num lbl">${a.orb.toFixed(1)}°</span><div class="lbl">${aspSay(a)}</div></div>`).join("") : `<div class="empty">אין היבט פעיל.</div>`);
@@ -156,6 +178,58 @@ function render(){
   $("sk-vd").innerHTML = row("שמש (מזל כוכבי)", SIGNS[S.ved.sun]) + row("ירח (ראשי)", SIGNS[S.ved.moon]) + row("נקשטרה של הירח", `${S.ved.nak} · פאדה ${S.ved.pada}`) + row("טיטהי", `${S.ved.tithi} · ${S.ved.paksha}`)
     + `<div class="lbl skn">האסטרולוגיה ההודית מודדת מול הכוכבים עצמם, ולכן המזלות מוסטים כ־${S.ved.ayan.toFixed(1)}° לעומת המערבית. הנקשטרה היא אחת מ־27 תחנות הירח וקובעת את אופי היום.</div>`
     + row("המולד הבא", `<span class="num">${dfmt(S.nextNew)}</span>`) + row("הירח המלא הבא", `<span class="num">${dfmt(S.nextFull)}</span>`);
+}
+
+function renderGG(S){
+  const el = $("sk-gg"); if (!el) return;
+  const T = ggDay(S.y, S.m, S.d), ev = EVENTS.map(([y, m, d, n]) => Object.assign(ggDay(y, m, d), {n}));
+  const yA = S.cn.year.b, allies = ALLY.find(t => t.includes(T.an)).filter(x => x !== T.an), clash = (T.an + 6) % 12;
+  // how often each feature appears among the attack days; today's overlap with each of them
+  const freq = {}; for (const e of ev) for (const k of ggSig(e)) freq[k] = (freq[k] || 0) + 1;
+  const tSig = ggSig(T), share = e => ggSig(e).filter(k => tSig.includes(k));
+  const LBL = {c: "סכום ספרות", p: "סכום חלקים", r: "מספר מצומצם", a: "חיית היום", s: "גזע שמיימי"};
+  const feat = k => `${LBL[k[0]]} ${k[0] === "a" ? ANIMAL[+k.slice(1)] : k[0] === "s" ? STEM[+k.slice(1)] : k.slice(1)}`;
+  const same = ev.filter(e => share(e).length >= 2);
+  // the next 30 days: a day is loaded when it carries features that repeat in at least 3 of the attack days
+  const strong = Object.entries(freq).filter(([, n]) => n >= 3).map(([k]) => k);
+  const ahead = [];
+  for (let i = 1; i <= 30; i++){ const dt = new Date(Date.UTC(S.y, S.m - 1, S.d + i)), g = ggDay(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()), hit = ggSig(g).filter(k => strong.includes(k));
+    if (hit.length >= 2 || [11, 22, 33].includes(g.c) || (g.kar.length && hit.length)) ahead.push({g, hit, wd: dt.getUTCDay()}); }
+  const WD = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+  const nm = n => `${n} · ${GG[n] ? GG[n][0] : ""}`;
+  const names = [["Israel", "ישראל"], ["Iran", "איראן"], ["America", "אמריקה"], ["Tehran", "טהרן"], ["Trump", "טראמפ"]].map(([e, h]) => ({h, e, ...chaldean(e)}));
+  const tdy = `${S.d}.${S.m}.${S.y}`;
+  el.innerHTML = `<div class="gg2">
+    <div><h3>היום, ${tdy}</h3>
+      ${row("סכום כל הספרות", `<span class="num" dir="ltr">${T.c} → ${T.r}</span>`)}<div class="lbl skn">${esc(nm(T.r))}: ${esc(GG[T.r][1])}.</div>
+      ${row("חודש + יום + שנה", `<span class="num" dir="ltr">${S.m}+${S.d}+${S.y} = ${S.m + S.d + S.y} → ${T.p} → ${T.pr}</span>`)}<div class="lbl skn">${KARMIC[T.p] ? esc(KARMIC[T.p]) : esc(nm(T.pr) + ": " + GG[T.pr][1])}.</div>
+      ${row("מספר היום בחודש", `<span class="num" dir="ltr">${S.d} → ${T.dn}</span> · ${esc(GG[T.dn][0])}`)}
+      ${row("שנה אוניברסלית", `<span class="num">${S.uy}</span> · ${esc(GG[S.uy][0])}`)}<div class="lbl skn">${esc(GG[S.uy][1])}.</div>
+      ${T.kar.length ? `<div class="lbl skn"><span class="chip warn">חוב קארמי</span> ${T.kar.map(k => esc(KARMIC[k])).join(" · ")}</div>` : ""}
+      ${[11, 22, 33].includes(T.c) ? `<div class="lbl skn"><span class="chip warn">מספר מאסטר ${T.c}</span> GG33 מתייחס לימי מאסטר כימים טעונים, שבהם מהלכים גדולים יוצאים לפועל.</div>` : ""}
+    </div>
+    <div><h3>הגלגל הסיני בשיטה</h3>
+      ${row("חיית השנה", `${ANIMAL[yA]} · ${ELEM[S.cn.year.el]}`)}
+      ${row("חיית היום", `<span class="cjk">${STEM[T.st]}${BRANCH[T.an]}</span> ${ANIMAL[T.an]}`)}
+      ${row("בעלי ברית של היום", allies.map(a => ANIMAL[a]).join(", "))}
+      ${row("האויב של היום", ANIMAL[clash])}
+      <div class="lbl skn">GG33 בונה הרבה על המשולשים הסיניים: חיות מאותו משולש עובדות יחד, והחיה שמול חיית היום מתנגשת בה. ${T.an === (yA + 6) % 12 ? "היום מתנגש בחיית השנה, וזה נחשב יום של חיכוך." : clash === yA ? "חיית השנה היא האויב של היום." : ALLY.find(t => t.includes(yA)).includes(T.an) ? "היום באותו משולש עם חיית השנה: אנרגיה שזורמת עם השנה." : "אין התנגשות ישירה בין היום לבין השנה."}</div>
+      <h3 style="margin-top:12px">שמות במשחק · ערך כלדי</h3>
+      ${names.map(x => row(`${x.h} <span class="lbl">${x.e}</span>`, `<span class="num" dir="ltr">${x.v} → ${x.r}</span> · ${esc(GG[x.r][0])}`)).join("")}
+      <div class="lbl skn">בשיטה הכלדית שבה GG33 עובד, לכל אות באנגלית ערך מ־1 עד 8. ${names.filter(x => x.r === T.r || x.r === T.pr).length ? `השמות שהערך שלהם תואם את מספר היום: ${names.filter(x => x.r === T.r || x.r === T.pr).map(x => x.h).join(", ")}.` : "אף שם לא תואם היום את מספר היום."}</div>
+    </div>
+  </div>
+  <h3 style="font-size:13px;margin:16px 0 6px">החתימה המספרית של ימי התקיפות</h3>
+  <div style="overflow-x:auto"><table class="ggt"><thead><tr><th>תאריך</th><th>מה קרה</th><th>ספרות</th><th>חלקים</th><th>מצומצם</th><th>חיית היום</th><th>משותף להיום</th></tr></thead><tbody>
+  ${ev.map(e => { const sh = share(e); return `<tr><td class="n">${e.d}.${e.m}.${e.y}</td><td>${esc(e.n)}</td><td class="n${tSig.includes("c" + e.c) ? " hit" : ""}">${e.c}${KARMIC[e.c] ? "*" : ""}</td><td class="n${tSig.includes("p" + e.p) ? " hit" : ""}">${e.p}${KARMIC[e.p] ? "*" : ""}</td><td class="n${tSig.includes("r" + e.r) ? " hit" : ""}">${e.r}</td><td class="${tSig.includes("a" + e.an) ? "hit" : ""}"><span class="cjk">${STEM[e.st]}${BRANCH[e.an]}</span> ${ANIMAL[e.an]}</td><td>${sh.length ? sh.map(feat).join(" · ") : "—"}</td></tr>`; }).join("")}
+  <tr class="today"><td class="n">${tdy}</td><td><b>היום</b></td><td class="n">${T.c}${KARMIC[T.c] ? "*" : ""}</td><td class="n">${T.p}${KARMIC[T.p] ? "*" : ""}</td><td class="n">${T.r}</td><td><span class="cjk">${STEM[T.st]}${BRANCH[T.an]}</span> ${ANIMAL[T.an]}</td><td></td></tr>
+  </tbody></table></div>
+  <div class="lbl skn">* חוב קארמי. מה שחוזר בימי התקיפות: ${Object.entries(freq).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${feat(k)} (${n} מתוך ${ev.length})`).join(" · ") || "אין תכונה שחוזרת שלוש פעמים"}.
+  ${same.length ? `היום חולק שתי תכונות או יותר עם: ${same.map(e => `${e.d}.${e.m}.${e.y}`).join(", ")}.` : "היום לא חולק שתי תכונות או יותר עם אף יום תקיפה."}</div>
+  <h3 style="font-size:13px;margin:16px 0 6px">ימים טעונים ב־30 הימים הקרובים</h3>
+  ${ahead.length ? `<ul class="ggl">${ahead.slice(0, 8).map(a => `<li><b class="num">${a.g.d}.${a.g.m}</b> יום ${WD[a.wd]} · ספרות ${a.g.c} · חלקים ${a.g.p} · ${ANIMAL[a.g.an]}${[11, 22, 33].includes(a.g.c) ? ` <span class="chip warn">מאסטר ${a.g.c}</span>` : ""}${a.g.kar.map(k => ` <span class="chip warn">קארמי ${k}</span>`).join("")}${a.hit.length ? ` <span class="lbl">· חוזר מימי תקיפה: ${a.hit.map(feat).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : `<div class="empty">אין יום טעון בחודש הקרוב.</div>`}
+  <p class="lbl" style="margin:12px 0 0;line-height:1.6">זו השוואה של דפוסים מספריים, לא תחזית. תשעה ימי תקיפה הם מדגם קטן, ובכל חודש יש כמה ימים עם אותן תכונות שלא קרה בהם כלום. מה שמכריע הוא המדדים בשטח, במסך ״ישראל והאזור״.</p>`;
+  $("gg-meta").innerHTML = `<span class="chip${same.length || T.kar.length || [11, 22, 33].includes(T.c) ? " warn" : ""}">היום ${T.c}/${T.r}${T.kar.length ? " · קארמי" : ""}</span>`;
 }
 window.addEventListener("hashchange", () => setTimeout(render, 0));
 window.addEventListener("world-data", render); window.addEventListener("region-data", render);
