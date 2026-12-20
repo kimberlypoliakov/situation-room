@@ -198,6 +198,7 @@ footer{color:var(--faint);font-size:11.5px;text-align:center;padding-top:6px;pad
 .fi .x[dir=ltr]{text-align:left}
 .lang{font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4px;background:var(--panel-2);color:var(--dim)}
 .tag{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid}
+.tag.incident_ir{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
 .tag.launch,.tag.strike_ir{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 50%,transparent)}
 .tag.intercept,.tag.warning,.tag.expected{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
 .tag.diplomacy{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -814,7 +815,7 @@ function renderStale(){
   if (k.length) el.textContent = `המקורות האלה לא ענו בסבב האחרון, ולכן מוצג הנתון האחרון שהתקבל מהם: ${k.map(x=>`${SECN[x]||x} (${tIL(st[x])})`).join(" · ")}.`;
 }
 /* ---------- launch indicators ---------- */
-const TAGN = {launch:"שיגור",intercept:"יירוט",strike_ir:"תקיפה באיראן",warning:"התרעה מקדימה",expected:"מתקפה צפויה",diplomacy:"מדיני",unconfirmed:"לא מאומת · טענה או איום"};
+const TAGN = {launch:"שיגור",intercept:"יירוט",strike_ir:"תקיפה באיראן",incident_ir:"אירוע ביטחוני באיראן",warning:"התרעה מקדימה",expected:"מתקפה צפויה",diplomacy:"מדיני",unconfirmed:"לא מאומת · טענה או איום"};
 function setBox(id, val, sub, cls){ $(id).textContent = val; $(id+"-s").textContent = sub || ""; const box = $(id).parentElement; box.classList.toggle("on", cls==="on"); box.classList.toggle("mid", cls==="mid"); }
 let evTimer = null;
 function renderLaunch(){

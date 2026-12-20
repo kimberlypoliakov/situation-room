@@ -464,8 +464,14 @@ CATS = {
 }
 NEG = re.compile(r"\b(downplay\S*|unlikely|holds? off|vows?|threat\S*|warns?|could|may|might|would|should|if|whether|denies|denied|false|prevent\S*|avert\S*|avoid\S*|deter\S*|rules? out|ruled out|stave\S* off|postpon\S*|delay\S*|calls? off|called off|halt\S*|paus\S*|window|consider\S*|mull\S*|weigh\S*|plans?|planning|planned|prepar\S*|ready to|fears?|risk\S*|possible|potential|ahead of|deadline|ultimatum|anniversary|simulat\S*|drill\S*|exercise\S*|claim\S*|alleg\S*|accus\S*|reveal\S*|cover.?up|conceal\S*|hid(e|es|den|ing)|interview\S*|analysis|opinion|explainer|objector\S*|refus\S*|years? ago|last (week|month|year)|anniversar\S*)\b|לא סביר|נוכל ל|בקרוב|מתכנ\S*|תוכנית ל|נשקל\S*|نقشه|طرح|تهدید|تهديد|خطة|مخطط|מאיימ|איום|מכחיש|זיהוי שווא|ייתכן|עלול|למנוע|מניעת|לדחות|נדח|שוקל|אפשרות ל|תרגיל|יום השנה|חושף|חשף|חושפת|טוען|טוענת|טענ\S*|לטענת|לדברי|לדבריו|לדבריה|להסתיר|הסתר\S*|הסתיר\S*|ניסיונות|מאשים|האשים|ראיון|פרשנ\S*|ניתוח|תחקיר|בעבר|לפני שנה|خبر نشده|پنهان|يزعم|زعم|ادعا", re.I)
 CREG = {k: re.compile(v, re.I) for k, v in CATS.items()}
+# a car bomb, a targeted killing or an unexplained blast in Iran is a security incident, not an air or missile strike
+INCIDENT = re.compile(r"\b(car|vehicle|motorcycle|truck)\b.{0,25}\b(bomb\S*|blast|explosion|exploded|explodes)|\b(bomb\S*|blast|explosion)\b.{0,25}\b(car|vehicle|motorcycle|truck)\b|assassinat\S*|targeted killing|gunmen|shot dead|stabbed|פיצוץ (רכב|מכונית|אופנוע)|מטען|התנקשות|חיסול|נורה|انفجار خودرو|ترور|اغتيال|سيارة مفخخة", re.I)
+AIR = re.compile(r"air ?strikes?|missiles?|drones? strikes?|fighter jets?|warplanes?|\biaf\b|bombing raids?|bombers?|תקיפה אווירית|תקיפות אוויריות|מטוסי קרב|טילים|טיל |כטב|حمله هوایی|موشک|غارة جوية", re.I)
+IRGEO = re.compile(r"\biran|tehran|isfahan|shiraz|tabriz|mashhad|karaj|איראן|טהרן|אספהאן|שיראז|תבריז|משהד|ایران|تهران|إيران|طهران", re.I)
 def classify(text):
     tags = [k for k, r in CREG.items() if r.search(text)]
+    if INCIDENT.search(text) and not AIR.search(text) and ("strike_ir" in tags or IRGEO.search(text)):
+        tags = [t for t in tags if t != "strike_ir"] + ["incident_ir"]
     neg = bool(NEG.search(text))
     hard = [t for t in tags if t in ("launch", "intercept", "strike_ir")]
     if neg and hard: tags = [t for t in tags if t not in hard] + ["unconfirmed"]
@@ -784,6 +790,8 @@ def score(s, past, cur):
     add("תקיפות באיראן · 6 ש׳", st["n"] * 5, 15 if st.get("src", 0) >= 2 else 5,
         (f'{st["n"]} דיווחים מ־{st["src"]} מקורות' + ("" if st["src"] >= 2 else " · מקור יחיד, ניקוד מוגבל")) if st["n"] else "אין")
     out[-1]["max"] = 15
+    ic = L.get("incident6") or {"n": 0}
+    add("אירוע ביטחוני באיראן (פיצוץ, חיסול) · 6 ש׳", 2 if ic["n"] else 0, 2, f'{ic["n"]} דיווחים · לא תקיפה אווירית' if ic["n"] else "אין")
     a = s.get("alerts")
     add("התרעות בישראל · 24 ש׳", a["c24"] if a else 0, 10, (f'{a["c24"]} התרעות' + (f', {a["c1"]} בשעה האחרונה' if a["c1"] else "")) if a else "לא נמדד")
     ex = L.get("expected6") or {"n": 0}
@@ -1017,6 +1025,7 @@ def main():
         "launch1": ind("launch", 1), "launch24": ind("launch", 24),
         "intercept6": ind("intercept", 6),
         "strike6": ind("strike_ir", 6),
+        "incident6": ind("incident_ir", 6),
         "expected6": ind("expected", 6),
     }
 
