@@ -433,6 +433,10 @@ details.more[open]>*+*{margin-top:12px}
           <div class="lbl" style="margin-top:8px">מחיר "Yes" = הסתברות שהשוק מתמחר. זה הימור של סוחרים, לא מודיעין.</div>
           <div class="lbl" style="margin:14px 0 4px">חוות דעת שנייה · Manifold (כסף משחק)</div><div class="pm" id="mf"><div class="empty">אין נתונים עדיין.</div></div></div>
       </section>
+      <section class="panel" aria-labelledby="h-sm">
+        <div class="ph"><h2 id="h-sm">כסף חכם · אותות שוק לפני סבב</h2><span class="meta" id="sm-meta"></span></div>
+        <div class="pb" id="smart"><div class="empty">האותות יופיעו אחרי העדכון הבא.</div></div>
+      </section>
       <section class="panel" aria-labelledby="h-os">
         <div class="ph"><h2 id="h-os">דיווחים מהרשת · שיגורים ותקיפות</h2>
           <div class="tabs" role="group" aria-label="שפה"><button type="button" data-lang="all" aria-pressed="true">הכול</button><button type="button" data-lang="he" aria-pressed="false">HE</button><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="fa" aria-pressed="false">FA</button><button type="button" data-lang="ar" aria-pressed="false">AR</button></div></div>
@@ -810,7 +814,7 @@ function renderStale(){
   if (k.length) el.textContent = `המקורות האלה לא ענו בסבב האחרון, ולכן מוצג הנתון האחרון שהתקבל מהם: ${k.map(x=>`${SECN[x]||x} (${tIL(st[x])})`).join(" · ")}.`;
 }
 /* ---------- launch indicators ---------- */
-const TAGN = {launch:"שיגור",intercept:"יירוט",strike_ir:"תקיפה באיראן",warning:"התרעה מקדימה",expected:"מתקפה צפויה",diplomacy:"מדיני",unconfirmed:"לא מאושר / איום"};
+const TAGN = {launch:"שיגור",intercept:"יירוט",strike_ir:"תקיפה באיראן",warning:"התרעה מקדימה",expected:"מתקפה צפויה",diplomacy:"מדיני",unconfirmed:"לא מאומת · טענה או איום"};
 function setBox(id, val, sub, cls){ $(id).textContent = val; $(id+"-s").textContent = sub || ""; const box = $(id).parentElement; box.classList.toggle("on", cls==="on"); box.classList.toggle("mid", cls==="mid"); }
 let evTimer = null;
 function renderLaunch(){
@@ -1187,6 +1191,22 @@ function renderNuke(){
   $("quakes").innerHTML = q ? (q.slice(0,8).map(x=>`<li><a class="t" href="${esc(x.url)}" target="_blank" rel="noopener"><b class="num">${x.m}</b> · <span dir="ltr">${esc(x.place)}</span></a><span class="s"><span>${ago(x.t)}</span><span>עומק <span class="num">${x.dep??"—"}</span> ק״מ</span><span>${x.net||"USGS"}</span>${x.site?`<span class="chip ${x.nuke?"warn":""}">${x.km} ק״מ מ${esc(x.site)}</span>`:""}${x.type!=="earthquake"?`<span class="chip crit" dir="ltr">${esc(x.type)}</span>`:""}</span></li>`).join("") || `<li class="empty">אין רעידות בעוצמה 2.5 ומעלה באיראן בשבוע האחרון.</li>`) : `<li class="empty">USGS לא ענה בסבב הזה.</li>`;
   $("iaea").innerHTML = ia ? ((ia.items||[]).map(x=>`<li><a class="t" dir="auto" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(T(x.title,x.he))}</a><span class="s"><span>${ago(x.t)}</span></span></li>`).join("") || `<li class="empty">סבא״א לא פרסמה הודעות על איראן או האזור ב־45 הימים האחרונים.</li>`) : `<li class="empty">עדכוני סבא״א לא זמינים בסבב הזה.</li>`;
 }
+function renderSmart(){
+  const s = SNAP.smart, el = $("smart");
+  if (!s){ el.innerHTML = `<div class="empty">האותות יופיעו אחרי העדכון הבא.</div>`; $("sm-meta").innerHTML = ""; return; }
+  const df = s.def, defOn = df && df.x2 >= 3 && df.z >= 2, n = (s.jumps||[]).length + (s.vols||[]).length + (defOn?1:0);
+  $("sm-meta").innerHTML = `<span class="chip ${n?"warn":"ok"}">${n?n+" אותות":"שקט"}</span>`;
+  const qhe = q => ((SNAP.pm||[]).find(m=>m.q===q)||{}).q_he;
+  const pmLink = x => `<a class="pmq${isHe(qhe(x.q))?" he":""}" href="https://polymarket.com/event/${encodeURIComponent(x.slug||"")}" target="_blank" rel="noopener">${esc(T(x.q,qhe(x.q)))}</a>`;
+  const jumps = (s.jumps||[]).length ? s.jumps.map(j=>`<div class="pmi">${pmLink(j)}<span class="pmv num">${j.d2>0?"▲":"▼"} <bdi dir="ltr">${Math.abs(Math.round(j.d2*100))}</bdi> נק׳ ביומיים · עכשיו ${Math.round(j.yes*100)}%${j.way<0?" · פחות סיכוי שהפסקת האש מחזיקה":""}</span></div>`).join("") : `<div class="empty">אין קפיצה של 10 נק׳ ומעלה ביומיים בשווקי הסלמה.</div>`;
+  const vols = (s.vols||[]).length ? s.vols.map(v=>`<div class="pmi">${pmLink(v)}<span class="pmv num">$${fmt(v.v24/1e3,0)}K ב־24 ש׳ מול ממוצע $${fmt(v.avg/1e3,0)}K ביום · פי ${v.x}${v.d1!=null?` · המחיר ${Math.abs(v.d1)<0.03?"כמעט לא זז":(v.d1*v.way>0?"זז לכיוון הסלמה":"זז לכיוון רגיעה")} ${Math.abs(v.d1)<0.03?"":`(<bdi dir="ltr">${v.d1>0?"+":""}${Math.round(v.d1*100)}</bdi> נק׳)`}`:""}</span></div>`).join("") : `<div class="empty">אין כניסה חריגה של כסף (פי 3 מהממוצע היומי) לשווקים ביטחוניים.</div>`;
+  const dt = df ? `<div class="lbl" style="margin:4px 0">הסל: <b class="num" style="color:${defOn?"var(--warn)":"inherit"}"><bdi dir="ltr">${df.x2>0?"+":""}${df.x2}%</bdi></b> ביומיים מעבר ל־S&amp;P 500 · <b class="num">${df.z}</b> סטיות תקן${defOn?` · <b style="color:var(--warn)">חריג</b>`:" · בטווח הרגיל"}</div>` +
+    df.items.map(i=>`<div class="pmi"><span class="pmq">${esc(i.name)} <span class="num" style="opacity:.6">${i.sym} · $${fmt(i.price,2)}</span></span><span class="pmv num">מול השוק <bdi dir="ltr">${i.x2>0?"+":""}${i.x2}%</bdi> ביומיים · ${i.z} ס״ת${i.vr!=null?` · מחזור פי ${i.vr} מהממוצע`:""}</span></div>`).join("") : `<div class="empty">נתוני המניות לא זמינים בסבב הזה.</div>`;
+  el.innerHTML = `<div class="lbl" style="margin:0 0 4px">1 · קפיצות בהימורים על תקיפה (Polymarket)</div>${jumps}
+    <div class="lbl" style="margin:12px 0 4px">2 · כסף חריג שנכנס לשווקים האלה</div>${vols}
+    <div class="lbl" style="margin:12px 0 4px">3 · מניות ביטחוניות מול השוק</div>${dt}
+    <div class="lbl" style="margin-top:12px">לפני סבבים קודמים השוק המוביל זז כך: ${(s.past||[]).map(p=>`<b>${p[0]}</b> ${esc(p[1])}`).join(" · ")}. אות כזה אומר שמישהו מהמר בביטחון, לא ודאות.</div>`;
+}
 function renderManifold(){
   const m = SNAP.manifold;
   $("mf").innerHTML = m && m.length ? m.map(x=>`<div class="pmi"><a class="pmq ${isHe(x.he)?"he":""}" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(T(x.q,x.he))}</a><div class="pmrow"><div class="pbar"><i style="width:${Math.round(x.yes*100)}%"></i></div><b class="num">${Math.round(x.yes*100)}%</b><span class="pmv num">${x.n} מהמרים</span></div></div>`).join("") : `<div class="empty">Manifold לא ענה בסבב הזה.</div>`;
@@ -1237,7 +1257,7 @@ syncTr();
 function renderAll(){
   if (!SNAP) return;
   const R = f => { try { f(); } catch(e){ console.error(e); } };
-  [renderStatus, renderStale, renderMarkets, renderAlerts, renderMap, renderPM, renderNews, renderSources, renderLaunch, renderCards, renderOsint, renderGdelt, renderBgn, renderAdv, renderFlash, renderIndex, renderHero, renderAnoms, renderTimeline, renderSea, renderNuke, renderAirRisk, renderManifold].forEach(R);
+  [renderStatus, renderStale, renderMarkets, renderAlerts, renderMap, renderPM, renderNews, renderSources, renderLaunch, renderCards, renderOsint, renderGdelt, renderBgn, renderAdv, renderFlash, renderIndex, renderHero, renderAnoms, renderTimeline, renderSea, renderNuke, renderAirRisk, renderManifold, renderSmart].forEach(R);
 }
 
 /* ---------- data: static JSON files the scheduled GitHub run writes every 15 minutes ---------- */

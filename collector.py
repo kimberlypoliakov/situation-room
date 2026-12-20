@@ -159,7 +159,7 @@ def polymarket():
                             "d1": m.get("oneDayPriceChange"), "vol": round(float(m.get("volumeNum") or m.get("volume") or 0)),
                             "vol24": round(float(m.get("volume24hr") or 0)), "end": m.get("endDate"),
                             "slug": e.get("slug"), "bid": m.get("bestBid"), "ask": m.get("bestAsk"),
-                            "tok": tok0(m)})
+                            "tok": tok0(m), "start": m.get("startDate") or e.get("startDate")})
     markets.sort(key=lambda x: -x["vol"])
     cf = [m for m in markets if CF_RE.search(m["q"] or "")]
     top = markets[:40]
@@ -188,6 +188,61 @@ def clob_hist(tok):
     h = [round(float(x["p"]), 4) for x in d.get("history", []) if x.get("p") is not None]
     if len(h) > 60: h = h[::-(-len(h)//60)] + [h[-1]]
     return h
+
+# ---------------- smart money: where people who know something early would put money ----------------
+DEF = [("ESLT", "אלביט"), ("LMT", "לוקהיד מרטין"), ("RTX", "RTX (רייתיאון)"), ("NOC", "נורת׳רופ גרומן")]
+def yahoo_daily(sym):
+    d = get(f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=6mo&interval=1d", 20)
+    r = d["chart"]["result"][0]; q = r["indicators"]["quote"][0]
+    return [(t, c, v) for t, c, v in zip(r.get("timestamp") or [], q.get("close") or [], q.get("volume") or []) if c is not None]
+def defence():
+    sp = yahoo_daily("^GSPC"); spc = {time.strftime("%Y-%m-%d", time.gmtime(t)): c for t, c, v in sp}
+    out = []
+    for sym, name in DEF:
+        try: rows = yahoo_daily(sym)
+        except Exception: continue
+        rows = [(time.strftime("%Y-%m-%d", time.gmtime(t)), c, v) for t, c, v in rows]
+        rows = [x for x in rows if x[0] in spc]
+        if len(rows) < 40: continue
+        # 2-trading-day move of the stock minus the S&P 500, and how unusual it is against the last ~6 months
+        ex = [(rows[i][1] / rows[i-2][1] - 1) * 100 - (spc[rows[i][0]] / spc[rows[i-2][0]] - 1) * 100 for i in range(2, len(rows))]
+        hist = ex[:-1]; mu = sum(hist) / len(hist); sd = (sum((x - mu) ** 2 for x in hist) / len(hist)) ** .5 or 1
+        vols = [v for _, _, v in rows if v]
+        vr = round(vols[-1] / (sum(vols[-21:-1]) / 20), 2) if len(vols) > 21 and sum(vols[-21:-1]) else None
+        out.append({"sym": sym, "name": name, "price": round(rows[-1][1], 2), "d": rows[-1][0],
+                    "x2": round(ex[-1], 2), "z": round((ex[-1] - mu) / sd, 1), "vr": vr})
+    if not out: raise RuntimeError("no defence data")
+    return {"items": out, "x2": round(sum(o["x2"] for o in out) / len(out), 2), "z": round(sum(o["z"] for o in out) / len(out), 1)}
+
+ESC_RE = re.compile(r"strike|attack|military action|invade|invasion|declare war|airstrike|bomb|ground (troops|operation)|ceasefire (end|broken|collapse|fail)", re.I)
+CALM_RE = re.compile(r"ceasefire (continues|holds|extended)|peace|deal|agreement|talks", re.I)
+# how the leading strike market moved in the days before past rounds (from Polymarket trade history)
+PM_PAST = [("13.6.25", "+30 נק׳ ביומיים (21%→51%)"), ("22.6.25", "+50 נק׳ בשבוע (4%→56%)"), ("1.10.24", "+17 נק׳ ביומיים (25%→42%)"), ("28.2.26", "+15 נק׳ עשרה ימים לפני, ואז ירידה")]
+def smart(pm, dfn):
+    jumps, vols = [], []
+    for m in pm or []:
+        if not m.get("sec"): continue
+        q = m.get("q") or ""; h = m.get("h") or []
+        way = 1 if ESC_RE.search(q) and not CALM_RE.search(q) else -1 if CF_RE.search(q) or CALM_RE.search(q) else 0
+        if not way: continue
+        d2 = None
+        if len(h) >= 8:
+            i = max(0, len(h) - 1 - round((len(h) - 1) * 2 / 7))   # the history covers 7 days evenly
+            d2 = round(h[-1] - h[i], 4)
+        elif m.get("d1") is not None: d2 = m["d1"]
+        if d2 is not None and d2 * way >= 0.10:
+            jumps.append({"q": q, "yes": m["yes"], "d2": d2, "way": way, "slug": m.get("slug")})
+        try: days = max(1.0, (NOW - calendar.timegm(time.strptime((m.get("start") or "")[:19], "%Y-%m-%dT%H:%M:%S"))) / 86400)
+        except Exception: days = None
+        v24 = m.get("vol24") or 0
+        try: left = (calendar.timegm(time.strptime((m.get("end") or "")[:19], "%Y-%m-%dT%H:%M:%S")) - NOW) / 86400
+        except Exception: left = 99
+        # money always rushes into a market in its last days, so those say nothing
+        if days and days > 3 and left > 3 and v24 >= 25000:
+            avg = max(1.0, (m.get("vol", 0) - v24) / (days - 1))
+            if v24 >= 3 * avg: vols.append({"q": q, "yes": m["yes"], "v24": v24, "avg": round(avg), "x": round(v24 / avg, 1), "slug": m.get("slug"), "d1": m.get("d1"), "way": way})
+    jumps.sort(key=lambda j: -abs(j["d2"])); vols.sort(key=lambda v: -v["x"])
+    return {"jumps": jumps[:6], "vols": vols[:6], "def": dfn, "past": PM_PAST}
 
 # ---------------- markets ----------------
 YF = [("TA35.TA","ת״א 35","idx"),("^TA125.TA","ת״א 125","idx"),("ILS=X","דולר / שקל","fx"),("EURILS=X","אירו / שקל","fx"),
@@ -407,7 +462,7 @@ CATS = {
  "expected": r"צפויה תקיפה|מתקפה צפויה|נערכ\S* ל(תקיפה|מתקפה)|בכוננות (גבוהה|ספיגה)|imminent (attack|strike)|expected (to )?(attack|strike)|prepar\S* (for |to )?(a |an )?(strike|attack|military operation)|retaliat\S*|حمله قریب|هجوم وشيك",
  "diplomacy": r"משא ומתן|הסכם|שיחות|הצעה|ceasefire|talks|negotiat|deal|مذاکره|مفاوضات",
 }
-NEG = re.compile(r"\b(downplay\S*|unlikely|holds? off|vows?|threat\S*|warns?|could|may|might|would|should|if|whether|denies|denied|false|prevent\S*|avert\S*|avoid\S*|deter\S*|rules? out|ruled out|stave\S* off|postpon\S*|delay\S*|calls? off|called off|halt\S*|paus\S*|window|consider\S*|mull\S*|weigh\S*|plans?|planning|planned|prepar\S*|ready to|fears?|risk\S*|possible|potential|ahead of|deadline|ultimatum|anniversary|simulat\S*|drill\S*|exercise\S*)\b|לא סביר|נוכל ל|בקרוב|מתכנ\S*|תוכנית ל|נשקל\S*|نقشه|طرح|تهدید|تهديد|خطة|مخطط|מאיימ|איום|מכחיש|זיהוי שווא|ייתכן|עלול|למנוע|מניעת|לדחות|נדח|שוקל|אפשרות ל|תרגיל|יום השנה", re.I)
+NEG = re.compile(r"\b(downplay\S*|unlikely|holds? off|vows?|threat\S*|warns?|could|may|might|would|should|if|whether|denies|denied|false|prevent\S*|avert\S*|avoid\S*|deter\S*|rules? out|ruled out|stave\S* off|postpon\S*|delay\S*|calls? off|called off|halt\S*|paus\S*|window|consider\S*|mull\S*|weigh\S*|plans?|planning|planned|prepar\S*|ready to|fears?|risk\S*|possible|potential|ahead of|deadline|ultimatum|anniversary|simulat\S*|drill\S*|exercise\S*|claim\S*|alleg\S*|accus\S*|reveal\S*|cover.?up|conceal\S*|hid(e|es|den|ing)|interview\S*|analysis|opinion|explainer|objector\S*|refus\S*|years? ago|last (week|month|year)|anniversar\S*)\b|לא סביר|נוכל ל|בקרוב|מתכנ\S*|תוכנית ל|נשקל\S*|نقشه|طرح|تهدید|تهديد|خطة|مخطط|מאיימ|איום|מכחיש|זיהוי שווא|ייתכן|עלול|למנוע|מניעת|לדחות|נדח|שוקל|אפשרות ל|תרגיל|יום השנה|חושף|חשף|חושפת|טוען|טוענת|טענ\S*|לטענת|לדברי|לדבריו|לדבריה|להסתיר|הסתר\S*|הסתיר\S*|ניסיונות|מאשים|האשים|ראיון|פרשנ\S*|ניתוח|תחקיר|בעבר|לפני שנה|خبر نشده|پنهان|يزعم|زعم|ادعا", re.I)
 CREG = {k: re.compile(v, re.I) for k, v in CATS.items()}
 def classify(text):
     tags = [k for k, r in CREG.items() if r.search(text)]
@@ -653,6 +708,15 @@ def anomalies(s, fdev, milpast):
     for m in s.get("pm") or []:
         if m.get("sec") and m.get("d1") is not None and abs(m["d1"]) >= 0.10:
             add("pm:" + (m["q"] or "")[:60], "warn", f'שוק תחזית זז {"+" if m["d1"] > 0 else "−"}{abs(jsround(m["d1"] * 100))} נק׳ ביממה', m["q"], q=m["q"])
+    sm = s.get("smart") or {}
+    for j in sm.get("jumps") or []:
+        p = abs(jsround(j["d2"] * 100))
+        add("pmj:" + j["q"][:60], "crit" if p >= 25 else "warn", f'קפיצה בהימורים על הסלמה · {p} נק׳ ביומיים', j["q"], q=j["q"])
+    for v in sm.get("vols") or []:
+        add("pmv:" + v["q"][:60], "warn", f'כסף חריג נכנס לשוק תחזית · פי {v["x"]} מהרגיל', v["q"], q=v["q"])
+    df = sm.get("def")
+    if df and df["x2"] >= 3 and df["z"] >= 2:
+        add("def", "crit" if df["z"] >= 3 else "warn", "מניות ביטחוניות קופצות מול השוק", f'{df["x2"]:+.1f}% ביומיים מעבר ל־S&P 500 · חריג פי {df["z"]} מהרגיל')
     pa = {a["c"]: a["lvl"] for a in PREV.get("airspace") or []}
     for a in s.get("airspace") or []:
         if a["c"] in pa and a["lvl"] < pa[a["c"]]: add("asp:" + a["c"], "crit", f'הוחמרה דרגת הסיכון למרחב האווירי של {a["name"]}', f'דרגה {a["lvl"]} (הייתה {pa[a["c"]]})')
@@ -843,7 +907,7 @@ def main():
         "opensky": opensky, "adsblol": adsblol_check, "mil": military, "pm": polymarket,
         "mk": markets, "fx": fx_check, "btc": btc_check, "al": alerts,
         "bgn": ben_gurion, "net": ripe_internet, "firms": firms, "adv": advisories, "cities": city_coords, "tzlive": tz_live,
-        "quakes": quakes, "sea": portwatch, "fleet": fleet, "air": safeair, "iaea": iaea, "ioda": ioda, "manifold": manifold,
+        "quakes": quakes, "sea": portwatch, "defn": defence, "fleet": fleet, "air": safeair, "iaea": iaea, "ioda": ioda, "manifold": manifold,
     }
     for name, url, lang in FEEDS:
         jobs["feed:" + name] = (lambda n=name, u=url, l=lang: feed(n, u, l))
@@ -969,6 +1033,7 @@ def main():
             "gps": (R["adsblol"]["data"] or {}).get("gps") if R["adsblol"]["ok"] else None,
             "ilsky": (R["adsblol"]["data"] or {}).get("sky") if R["adsblol"]["ok"] else None}
     snap["v"] = 4
+    snap["smart"] = smart(snap["pm"], keep("defn", "defn"))
     # tension index, computed here so the page and the history agree on one number
     fresh_fl = fl if R["opensky"]["ok"] else None
     past = [x for x in (PREV.get("flHist") or []) if isinstance(x, list) and len(x) == 2][-239:]   # [ts, aircraft in the six countries]

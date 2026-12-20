@@ -8,7 +8,7 @@ Past rounds never change, so they are taken from the previous file when present;
 import json, sys, time, calendar, datetime as dt, urllib.request, urllib.parse
 
 UA = {"User-Agent": "Mozilla/5.0 (situation-room compare)"}
-VER = 2
+VER = 3
 DAY = 86400
 # the day before each round (UTC); the round itself starts the next morning
 ROUNDS = [
@@ -23,13 +23,14 @@ IND = [
     ("vix", "מדד הפחד VIX", "", 1),
     ("ils7", "דולר / שקל · שינוי בשבוע", "%", 1),
     ("ta7", "ת״א 35 · שינוי בשבוע", "%", -1),
+    ("def7", "מניות ביטחוניות מול S&P 500 · שבוע", "%", 1),
     ("net", "אינטרנט באיראן · מול שבוע קודם", "%", -1),
     ("hormuz", "ספינות ביום במצר הורמוז (ממוצע שבועי)", "", -1),
 ]
 # a move smaller than this is ordinary noise and does not count as a sign
-FLOOR = {"brent7": 2, "gold7": 1.5, "vix": 3, "ils7": 0.7, "ta7": 1.5, "net": 2, "hormuz": 0}
+FLOOR = {"def7": 1.5, "brent7": 2, "gold7": 1.5, "vix": 3, "ils7": 0.7, "ta7": 1.5, "net": 2, "hormuz": 0}
 CONTEXT = {"hormuz"}  # a standing condition (the strait has been nearly shut for months), shown but not counted as a sign
-NORMAL = {"brent7": 0, "gold7": 0, "vix": 16, "ils7": 0, "ta7": 0, "hormuz": 90, "net": 100}
+NORMAL = {"def7": 0, "brent7": 0, "gold7": 0, "vix": 16, "ils7": 0, "ta7": 0, "hormuz": 90, "net": 100}
 
 def get(url, timeout=30, raw=False):
     for attempt in range(3):
@@ -56,6 +57,10 @@ def chg7(sym, end):
     past = [v for t, v in c if t <= last_t - 7 * DAY]
     return round((last / past[-1] - 1) * 100, 2) if past else None
 
+def def7(end):
+    sp = chg7("^GSPC", end); v = [x for x in (chg7(s, end) for s in ("ESLT", "LMT", "RTX", "NOC")) if x is not None]
+    return round(sum(v) / len(v) - sp, 2) if v and sp is not None else None
+
 def vix(end): return round(yahoo_closes("^VIX", end)[-1][1], 1)
 
 def hormuz(end):
@@ -76,7 +81,7 @@ def measure(end):
     """All indicators for the 24 hours before `end` (UTC seconds)."""
     out, err = {}, {}
     jobs = {"brent7": lambda: chg7("BZ=F", end), "gold7": lambda: chg7("GC=F", end), "vix": lambda: vix(end),
-            "ils7": lambda: chg7("ILS=X", end), "ta7": lambda: chg7("TA35.TA", end), "hormuz": lambda: hormuz(end),
+            "ils7": lambda: chg7("ILS=X", end), "ta7": lambda: chg7("TA35.TA", end), "def7": lambda: def7(end), "hormuz": lambda: hormuz(end),
             "net": lambda: net(end)}
     for k, fn in jobs.items():
         try: out[k] = fn()
